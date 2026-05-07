@@ -4,6 +4,7 @@
 import sys
 import json
 import re
+import argparse
 from pathlib import Path
 import requests
 import frontmatter
@@ -34,6 +35,38 @@ def fetch_abstract(doi: str) -> str | None:
     return None
 
 
+def extract_pdf_text(path: Path) -> str:
+    try:
+        import pypdf
+        reader = pypdf.PdfReader(str(path))
+        pages = [page.extract_text() or "" for page in reader.pages]
+        return "\n".join(pages).strip()
+    except ImportError:
+        print("ERROR: pypdf not installed. Run: pip install pypdf")
+        sys.exit(1)
+
+
+def extract_docx_text(path: Path) -> str:
+    try:
+        import docx
+        doc = docx.Document(str(path))
+        return "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+    except ImportError:
+        print("ERROR: python-docx not installed. Run: pip install python-docx")
+        sys.exit(1)
+
+
+def extract_file_text(path: Path) -> str:
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        return extract_pdf_text(path)
+    elif suffix in {".docx", ".doc"}:
+        return extract_docx_text(path)
+    else:
+        print(f"ERROR: unsupported file type '{suffix}' — use .pdf or .docx")
+        sys.exit(1)
+
+
 def human_notes_empty(content: str) -> bool:
     human_block_match = re.search(
         r"## Human notes\s*(.*?)\s*---\s*## AI summary",
@@ -43,20 +76,23 @@ def human_notes_empty(content: str) -> bool:
     if not human_block_match:
         return True
     block = human_block_match.group(1)
-    # Strip section headers and HTML comments
     stripped = re.sub(r"###.*", "", block)
     stripped = re.sub(r"<!--.*?-->", "", stripped, flags=re.DOTALL)
     return stripped.strip() == ""
 
 
-def build_prompt(meta: dict, human_notes: str, abstract: str | None) -> str:
+def build_prompt(meta: dict, human_notes: str, paper_text: str | None) -> str:
     parts = [
         f"Title: {meta.get('title', 'Unknown')}",
         f"Authors: {meta.get('authors', 'Unknown')}",
         f"Year: {meta.get('year', 'Unknown')}",
     ]
-    if abstract:
-        parts.append(f"Abstract:\n{abstract}")
+    if paper_text:
+        # Cap at ~12k chars to stay within reasonable token limits
+        truncated = paper_text[:12000]
+        if len(paper_text) > 12000:
+            truncated += "\n[truncated]"
+        parts.append(f"Paper text:\n{truncated}")
     parts.append(f"\nStudent's human notes:\n{human_notes}")
     parts.append(
         "\nWrite a structured AI summary of this paper. Be terse and specific — "
@@ -68,7 +104,7 @@ def build_prompt(meta: dict, human_notes: str, abstract: str | None) -> str:
         "- methods: how the work was done (experimental setup, datasets, theory) as a plain string\n"
         "- connections: connections to related literature as a plain string\n"
         "- delta: specific claims, caveats, methodological details, or limitations "
-        "present in the paper/abstract but absent from the student's notes, as a plain string. "
+        "present in the paper but absent from the student's notes, as a plain string. "
         "If the notes are comprehensive, say so in one sentence.\n\n"
         "Return only the JSON object, no surrounding text."
     )
@@ -84,26 +120,26 @@ def write_ai_section(content: str, field: str, value: str) -> str:
         "delta": "### What the AI flagged that you missed",
     }
     header = section_map[field]
-    # Find the header inside the AI summary block and replace content until next ### or ---
     pattern = rf"(## AI summary.*?{re.escape(header)}\n)(.*?)(\n###|\n---)"
     replacement = rf"\g<1>{value}\n\g<3>"
     return re.sub(pattern, replacement, content, count=1, flags=re.DOTALL)
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("Usage: python ai_read.py papers/notes/<filename>.md")
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description="Generate AI summary for a paper note.")
+    parser.add_argument("note", help="Path to the .md note file")
+    parser.add_argument("--file", help="Path to the paper PDF or DOCX for richer context")
+    args = parser.parse_args()
 
-    path = sys.argv[1]
+    note_path = args.note
 
-    errors = validate_file(Path(path))
+    errors = validate_file(Path(note_path))
     if errors:
         for err in errors:
             print(f"ERROR: {err}")
         sys.exit(1)
 
-    with open(path, "r") as f:
+    with open(note_path, "r") as f:
         raw = f.read()
 
     post = frontmatter.loads(raw)
@@ -122,9 +158,18 @@ def main():
         )
         sys.exit(1)
 
-    abstract = fetch_abstract(post.get("doi", ""))
+    if args.file:
+        print(f"Extracting text from {args.file}...")
+        paper_text = extract_file_text(Path(args.file))
+        print(f"Extracted {len(paper_text)} characters.")
+    else:
+        paper_text = fetch_abstract(post.get("doi", ""))
+        if paper_text:
+            print("Using abstract from Unpaywall.")
+        else:
+            print("No DOI or abstract found — proceeding with human notes only.")
 
-    prompt = build_prompt(dict(post), post.content, abstract)
+    prompt = build_prompt(dict(post), post.content, paper_text)
 
     client = anthropic.Anthropic()
     message = client.messages.create(
@@ -134,7 +179,6 @@ def main():
     )
 
     raw_json = message.content[0].text.strip()
-    # Strip markdown code fences if present
     raw_json = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_json, flags=re.DOTALL)
 
     try:
@@ -144,24 +188,20 @@ def main():
         print("Raw response:", raw_json[:500])
         sys.exit(1)
 
-    content = raw
-
-    # Strip YAML front matter to get the body, then reconstruct
     body = post.content
     for field, value in result.items():
         if isinstance(value, list):
             value = "\n".join(f"- {item}" for item in value)
         body = write_ai_section(body, field, value)
 
-    # Rebuild the file with updated frontmatter
     post["ai_read"] = True
     post.content = body
     updated = frontmatter.dumps(post)
 
-    with open(path, "w") as f:
+    with open(note_path, "w") as f:
         f.write(updated)
 
-    print(f"AI summary written to {path}")
+    print(f"AI summary written to {note_path}")
 
 
 if __name__ == "__main__":

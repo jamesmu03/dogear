@@ -18,6 +18,10 @@
    ```bash
    python scripts/ai_read.py papers/notes/lastname-year-slug.md
    ```
+   For a richer summary (recommended for papers in review or where the abstract is thin), pass the PDF or DOCX:
+   ```bash
+   python scripts/ai_read.py papers/notes/lastname-year-slug.md --file /path/to/paper.pdf
+   ```
    This will refuse to run if your human notes are empty. That's intentional — the AI reads second, always.
 7. Read the AI summary. Write your Delta section (your freeform reflection on what it caught, missed, or got wrong).
 8. Commit:

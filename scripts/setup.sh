@@ -6,7 +6,7 @@ fi
 
 source .venv/bin/activate
 
-pip install python-frontmatter anthropic requests python-dotenv
+pip install python-frontmatter anthropic requests python-dotenv pypdf python-docx
 
 if [ ! -f ".env" ]; then
   echo "ANTHROPIC_API_KEY=your-api-key-here" > .env
