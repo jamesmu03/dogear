@@ -1,6 +1,6 @@
 # dogear
 
-![dogear logo](logo.png)
+<img src="logo.png" width="120" />
 
 A personal academic paper notes system for PhD students. Track papers you've read, write structured notes, and layer in AI-generated summaries — so you can return to any paper and reconstruct the key ideas without rereading.
 
