@@ -4,10 +4,14 @@
 import sys
 import json
 import re
+from pathlib import Path
 import requests
 import frontmatter
 import anthropic
 from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).parent))
+from validate import validate_file
 
 load_dotenv()
 
@@ -92,6 +96,12 @@ def main():
         sys.exit(1)
 
     path = sys.argv[1]
+
+    errors = validate_file(Path(path))
+    if errors:
+        for err in errors:
+            print(f"ERROR: {err}")
+        sys.exit(1)
 
     with open(path, "r") as f:
         raw = f.read()
