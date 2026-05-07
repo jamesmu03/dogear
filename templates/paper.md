@@ -10,6 +10,8 @@ doi: ""
 ai_read: false               # set to true once ai_read.py has run on this note
 ---
 
+> [doi link](https://doi.org/)
+
 ## Human notes
 
 ### Summary

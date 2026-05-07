@@ -15,6 +15,8 @@ title: Attention Is All You Need
 year: 2017
 ---
 
+> [doi:10.48550/arXiv.1706.03762](https://doi.org/10.48550/arXiv.1706.03762)
+
 ## Human notes
 
 ### Summary
