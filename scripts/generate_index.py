@@ -35,7 +35,6 @@ def parse_notes():
             "authors": post.get("authors", ""),
             "year": post.get("year", ""),
             "status": post.get("status", ""),
-            "relevance": post.get("relevance", ""),
             "tags": ", ".join(post.get("tags", []) or []),
             "date_read": post.get("date_read", "") or "",
             "ai_read": post.get("ai_read", False),
@@ -56,7 +55,7 @@ def sort_key(entry):
 
 
 def render_table(entries):
-    headers = ["Title", "Authors", "Year", "Status", "Relevance", "Tags", "Date Read", "AI Read"]
+    headers = ["Title", "Authors", "Year", "Status", "Tags", "Date Read", "AI Read"]
     sep = ["---"] * len(headers)
 
     rows = [headers, sep]
@@ -67,7 +66,6 @@ def render_table(entries):
             e["authors"],
             str(e["year"]),
             e["status"],
-            str(e["relevance"]) if e["relevance"] else "",
             e["tags"],
             str(e["date_read"]) if e["date_read"] else "",
             ai_mark,

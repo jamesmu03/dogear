@@ -4,7 +4,6 @@ authors: ""
 year:
 tags: []
 status: to-read              # to-read | reading | read | needs-reread
-relevance:                   # 1-5
 date_read:
 doi: ""
 ai_read: false               # set to true once ai_read.py has run on this note

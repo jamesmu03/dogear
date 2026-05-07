@@ -4,7 +4,6 @@ authors: Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, 
   N., Kaiser, Ł., & Polosukhin, I.
 date_read: 2023-09-04
 doi: 10.48550/arXiv.1706.03762
-relevance: 5
 status: read
 tags:
 - attention
